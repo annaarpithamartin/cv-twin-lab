@@ -1,0 +1,88 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Adaptive text interview: evidence-gap prototype</title>
+<style>
+:root{--bg:#000;--card:#101010;--line:#262626;--ink:#f2f2f2;--mute:#9b9b9b;--lime:#b6f23a;--coral:#ff7a66;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Segoe UI",system-ui,sans-serif}
+main{max-width:900px;margin:0 auto;padding:24px 18px 60px}h1{font-size:1.9rem;margin:.3em 0}h2{font-size:1.15rem;margin:1.6em 0 .4em}
+.note{border-left:4px solid var(--lime);background:var(--card);padding:10px 14px;border-radius:6px;color:var(--mute)}.note b{color:var(--ink)}
+#chat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;min-height:220px;max-height:50vh;overflow:auto;margin-top:12px}
+.m{max-width:85%;padding:8px 12px;border-radius:10px;margin:8px 0;white-space:pre-wrap}.q{background:#1b1b1b}.a{background:var(--lime);color:#000;margin-left:auto}
+.why{font-size:.8rem;color:var(--lime);margin-top:4px}
+textarea{width:100%;min-height:84px;margin-top:10px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}button{font:inherit;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;cursor:pointer}button:disabled{opacity:.45;cursor:default}
+button.p{background:var(--lime);color:#000;border-color:var(--lime);font-weight:600}button:focus-visible,textarea:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+.ev{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:8px;margin-top:12px}.crit{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.pips{display:inline-flex;gap:4px;float:right;margin-top:9px}.pip{width:22px;height:6px;border-radius:3px;background:var(--line);transition:background .4s}.pip.on{background:var(--lime)}
+.crit i{display:block;font-style:normal;color:var(--mute);font-size:.84rem;margin-top:3px}
+table{width:100%;border-collapse:collapse}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}
+.big{font-size:2.4rem;font-weight:700;color:var(--lime)}.row{display:flex;gap:28px;flex-wrap:wrap}.esc{color:var(--coral)}details{margin-top:14px;color:var(--mute)}pre{white-space:pre-wrap;font:12.5px/1.5 Consolas,monospace}
+</style></head><body><main>
+<h1>Adaptive text interview: evidence-gap prototype</h1>
+<div class="note"><b>What changed.</b> The interview starts with one fixed question. After that, each next question is chosen from the evidence still missing, so two candidates get different interviews and a strong candidate finishes sooner. <b>The question choice and scoring are still simple rule-based stand-ins, not an AI.</b> It has not been tested on real candidates and rule-based scoring can be gamed. <b>No outcome here is a rejection: a person decides every case.</b></div>
+<div class="bar"><button class="p" onclick="start()">Start interview</button><button onclick="demo('buzz')">Load keyword-style answers</button><button onclick="demo('spec')">Load specific answers</button><button onclick="demo('game')">Try to game it</button></div>
+<p class="note" style="margin-top:8px">Loaded answers were written by the builder to show the mechanism. They are not real candidates and are not evidence that the scorer works. You can type your own.</p>
+<div id="chat" aria-live="polite"></div><div class="ev" id="ev"></div>
+<textarea id="box" placeholder="Type your answer here" disabled></textarea>
+<div class="bar"><button class="p" id="send" onclick="send()" disabled>Send answer</button><button id="fill" onclick="fill()" disabled>Fill with loaded answer</button></div>
+<div id="out"></div>
+<details><summary>The prompts that replace the rule-based steps in production</summary><pre>
+ROUTER PROMPT
+Transcript so far: {transcript}. Evidence table (criterion, verbatim quotes): {table}.
+Pick the criterion with the least evidence. Write ONE question that quotes a phrase from the candidate's last answer and probes that criterion. Do not reveal the rubric. Do not ask about identity, accent, college or personal background. Stop when every criterion has at least one quote (and at least 4 questions have been asked), or after 7 questions.
+
+SCORING PROMPT (run twice, criteria in a different order each time)
+Score the transcript 0-3 on: ownership, specificity, reasoning, limits, result. For every score give a direct quote. No quote means score 0. Return JSON only.
+CODE CHECK: discard any score whose quote is not a verbatim substring of the transcript.
+
+ESCALATION RULE
+If the two runs differ by 2 or more on any criterion, or the totals differ by 20 percent or more, send the full transcript to a recruiter. The model never rejects alone.
+</pre></details></main>
+<script>
+const CR=["ownership","specificity","reasoning","limits","result"],MAXQ=7,MINQ=4;
+const TECH=new Set("postgres postgresql mysql sql python java flask django fastapi spring kafka redis docker kubernetes aws api endpoint endpoints rest pytest junit test tests index query queries schema migration log logs cache queue deploy deployed service database table".split(" ")),GEN=new Set("api endpoint endpoints service test tests query queries table database log logs deploy deployed rest index schema cache queue migration".split(" "));
+const BANK=[
+{c:"ownership",q:"You wrote “{quote}”. Which exact part did you write yourself, and what did a teammate or a tool do?"},
+{c:"ownership",q:"If someone opened the code today, which files or functions would have your name on them?"},
+{c:"specificity",q:"Name the system or file you worked on, and one number that changed because of your work."},
+{c:"specificity",t:["docker","kubernetes","aws","deploy","deployed"],q:"Walk me through how {term} fit into getting this running for real users."},
+{c:"reasoning",q:"Why did you choose that approach over the alternative, and what would have gone wrong with the other one?"},
+{c:"reasoning",t:["postgres","postgresql","mysql","sql"],q:"You mentioned {term}. Why that design for the data, and what kind of query would break it?"},
+{c:"reasoning",t:["kafka","redis","queue","cache"],q:"Why {term} here, and what did it cost you?"},
+{c:"limits",q:"What did this not cover, and how did you find that out?"},
+{c:"limits",t:["flask","django","fastapi","spring"],q:"For the {term} part: what happens when two requests arrive at once, or the input is bad?"},
+{c:"limits",t:["test","tests","pytest","junit"],q:"What did your {term} not catch?"},
+{c:"limits",q:"What would you do differently if you rebuilt it now?"},
+{c:"result",q:"What was different after you finished, and how did you check it?"},
+{c:"result",q:"You said “{quote}”. How did you measure that, and who else could confirm it?"}];
+const SING=new Set(["i","my","me","i'm","i've"]),PLUR=new Set(["we","our","us","we've"]);
+const G="I wrote postgres and docker at my project because it was fast, but it did not cover edge cases, and after the fix it dropped from 200 to 50.";
+const DEMO={buzz:{open:"Built scalable REST APIs using Python, Flask, PostgreSQL and Docker with CI/CD best practices for enterprise clients.",ownership:"Worked with the team to deliver high quality scalable solutions following industry best practices.",specificity:"Used Docker, Kubernetes and PostgreSQL to build robust microservices as required.",reasoning:"Selected the technologies that best fit the requirements and ensured scalability.",limits:"Ensured comprehensive coverage and continuously improved the process.",result:"Delivered the project successfully and met all stakeholder expectations."},
+spec:{open:"I wrote a Flask endpoint for the ops team that matched bank statement lines to ledger rows. I wrote the matching rules myself and 6 people used it daily.",ownership:"I wrote the matching rules and the upload handler myself. A teammate wrote the page that calls them.",specificity:"The weekly report query on the statements table took 38 seconds, and after I added an index on the statement date it took 4.",reasoning:"I chose an index over caching because the ops team needs fresh data, and a cache would have shown stale rows.",limits:"It did not handle partial refunds, and my 40 pytest tests missed concurrent uploads until a user reported a duplicate.",result:"Support tickets about duplicate rows stopped after I added a file hash check, and I watched the logs for a week to confirm."}};
+let st=null,prof=null;const $=s=>document.querySelector(s),esc=s=>s.replace(/</g,"&lt;"),r1=x=>Math.round(x*10)/10;
+const sents=t=>t.split(/(?<=[.!?])\s+|\n+/).map(s=>s.trim()).filter(s=>s.split(/\s+/).length>=6);
+const words=t=>t.toLowerCase().match(/[a-z0-9']+/g)||[];
+const num=t=>/\b\d+(\.\d+)?%?/.test(t),named=t=>words(t).filter(w=>TECH.has(w)&&!GEN.has(w));
+function tags(s){const l=s.toLowerCase(),w=words(s),me=w.filter(x=>SING.has(x)).length,we=w.filter(x=>PLUR.has(x)).length,tech=w.some(x=>TECH.has(x));
+ return{ownership:me>=1&&me>=we&&/\bi (wrote|built|added|fixed|traced|created|changed|designed|ran|tested|reviewed|debugged|rewrote|set up|found|chose)\b/.test(l),specificity:num(l)&&tech,reasoning:/\b(because|so that|instead of|rather than|trade-?off|otherwise|since)\b/.test(l),limits:/\b(did not|didn't|missed|not cover(ed)?|limitation|mistake|would change|next time|couldn't|untested|only learned)\b/.test(l),result:/\b(reduced|dropped|stopped|cut|faster|resolved|improved|saved|after the)\b/.test(l)&&(num(l)||/\b(stopped|resolved)\b/.test(l))}}
+function analyze(){const seen=new Set(),ev={};CR.forEach(c=>ev[c]=[]);
+ st.turns.forEach(t=>{const corr=num(t)||words(t).some(w=>TECH.has(w));sents(t).forEach(s=>{const k=s.toLowerCase().replace(/\W+/g," ");if(seen.has(k))return;seen.add(k);const h=tags(s);
+  CR.filter(c=>h[c]).sort((a,b)=>ev[a].length-ev[b].length||CR.indexOf(a)-CR.indexOf(b)).slice(0,2).forEach(c=>ev[c].push({s,corr}))})});st.ev=ev}
+const lvA=c=>Math.min(3,st.ev[c].length),lvB=c=>Math.min(3,st.ev[c].filter(x=>x.corr).length);
+function pickNext(){const all=st.turns.join(" "),names=[...new Set(words(all).filter(w=>TECH.has(w)))],last=sents(st.turns[st.turns.length-1]).sort((a,b)=>b.length-a.length)[0],quote=last?last.split(/\s+/).slice(0,7).join(" ")+"…":null;
+ for(const c of [...CR].sort((a,b)=>lvA(a)-lvA(b)||CR.indexOf(a)-CR.indexOf(b))){
+  const pool=BANK.map((b,i)=>({...b,i})).filter(b=>b.c===c&&!st.asked.includes(b.i)&&(quote||!b.q.includes("{quote}")));
+  const t=pool.find(b=>b.t&&b.t.some(x=>names.includes(x)))||pool.find(b=>!b.t);if(!t)continue;
+  const term=t.t?t.t.find(x=>names.includes(x)):"";st.asked.push(t.i);
+  return{c,q:t.q.replace("{quote}",quote).replace("{term}",term),why:lvA(c)?`Only ${lvA(c)} piece${lvA(c)>1?"s":""} of evidence on ${c} so far`:`No evidence on ${c} yet`}}return null}
+function say(cls,txt,why){$("#chat").insertAdjacentHTML("beforeend",`<div class="m ${cls}">${esc(txt)}${why?`<div class="why">Why this question: ${why}</div>`:""}</div>`);$("#chat").scrollTop=1e9}
+function panel(){$("#ev").innerHTML=CR.map(c=>`<div class="crit"><b>${c}</b><span class="pips">${[1,2,3].map(n=>`<span class="pip ${lvA(c)>=n?"on":""}"></span>`).join("")}</span>${st.ev[c].slice(0,2).map(x=>`<i>“${esc(x.s.slice(0,90))}${x.s.length>90?"…":""}”</i>`).join("")}</div>`).join("")}
+function start(){st={turns:[],asked:[],nextC:"open",ev:{}};CR.forEach(c=>st.ev[c]=[]);$("#chat").innerHTML="";$("#out").innerHTML="";$("#box").disabled=$("#send").disabled=false;panel();say("q","Tell me about one thing you built that someone other than you used. What did it do, and what part did you write?")}
+function demo(p){prof=p;$("#fill").disabled=false;if(!st)start()}
+function fill(){if(!prof||!st)return;$("#box").value=prof==="game"?G:DEMO[prof][st.nextC]||""}
+function send(){const v=$("#box").value.trim();if(!st||!v)return;say("a",v);$("#box").value="";st.turns.push(v);analyze();panel();
+ const n=st.turns.length,done=n>=MAXQ||(n>=MINQ&&CR.every(c=>lvA(c)>=1));if(!done){const x=pickNext();if(x){st.nextC=x.c;say("q",x.q,x.why);return}}
+ $("#box").disabled=$("#send").disabled=true;finish()}
+function finish(){const A=CR.map(lvA),B=CR.map(lvB),ta=A.reduce((a,b)=>a+b,0),tb=B.reduce((a,b)=>a+b,0),gap=Math.max(...A.map((a,i)=>Math.abs(a-B[i]))),tg=Math.abs(ta-tb)/Math.max(ta,tb,1);
+ const esc2=gap>=2||tg>=.2,m=(ta+tb)/2,d=esc2?"SEND TO A RECRUITER: the two scoring passes disagree, so a person reads the transcript":CR.every((c,i)=>A[i]>=1&&B[i]>=1)&&m>=8?"RECOMMEND FOR THE SHORTLIST: every criterion has evidence in both passes, and a recruiter confirms":"SEND TO A RECRUITER FOR REVIEW: evidence was thin, so a person decides";
+ $("#out").innerHTML=`<h2>Result after ${st.turns.length} questions</h2><div class="row"><div><div class="big">${ta}/15</div>Pass A: evidence found</div><div><div class="big">${tb}/15</div>Pass B: evidence backed by a number or named tool</div></div><p class="${esc2?"esc":""}"><b>${d}</b></p><table><tr><th>Criterion</th><th>Pass A</th><th>Pass B</th><th>Gap</th></tr>${CR.map((c,i)=>`<tr><td>${c}</td><td>${A[i]}</td><td>${B[i]}</td><td>${Math.abs(A[i]-B[i])}</td></tr>`).join("")}</table><p class="note">Both passes read the same evidence, so they are not independent. Pass B only checks that claims come with a number or a named tool. No outcome is a rejection.</p>`}
+</script></body></html>
