@@ -1,0 +1,71 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Adaptive text interview: prototype</title>
+<style>
+:root{--bg:#0b0d0f;--card:#14181c;--line:#262d34;--ink:#eef2f5;--mute:#9aa6b2;--lime:#b6f23a;--coral:#ff7a66}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI",system-ui,sans-serif}
+main{max-width:880px;margin:0 auto;padding:24px 18px 60px}a{color:var(--lime)}h1{font-size:1.8rem;margin:.3em 0}h2{font-size:1.15rem;margin:1.6em 0 .4em}
+.note{border-left:4px solid var(--lime);background:var(--card);padding:10px 14px;border-radius:6px;color:var(--mute)}.note b{color:var(--ink)}
+#chat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;min-height:240px;max-height:56vh;overflow:auto;margin-top:12px}
+.m{max-width:85%;padding:8px 12px;border-radius:10px;margin:8px 0;white-space:pre-wrap}.q{background:#1d242b}.q.f{border-left:3px solid var(--lime)}.a{background:var(--lime);color:#0b0d0f;margin-left:auto}
+textarea{width:100%;min-height:84px;margin-top:10px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}button{font:inherit;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;cursor:pointer}
+button.p{background:var(--lime);color:#0b0d0f;border-color:var(--lime);font-weight:600}button:focus-visible,textarea:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+.chips span{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:1px 10px;margin:4px 6px 0 0;font-size:.85rem;color:var(--mute)}.chips .on{border-color:var(--lime);color:var(--lime)}
+table{width:100%;border-collapse:collapse}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}
+.big{font-size:2.4rem;font-weight:700;color:var(--lime)}.row{display:flex;gap:28px;flex-wrap:wrap}.esc{color:var(--coral)}details{margin-top:14px;color:var(--mute)}pre{white-space:pre-wrap;font:12.5px/1.5 Consolas,monospace}
+</style></head><body><main>
+<h1>Adaptive text interview: prototype</h1>
+<div class="note"><b>What this is.</b> A working prototype of the interview flow: five role questions, follow-ups built from what the candidate wrote, two independent scoring passes, and escalation to a human when the passes disagree. <b>The follow-up and scoring steps here are simple rule-based stand-ins, not an AI.</b> In production they are replaced by the LLM prompts below. It has not been tested on real candidates and a rule-based scorer can be gamed. A person makes every decision.</div>
+<div class="bar"><button class="p" onclick="start()">Start interview</button><button onclick="demo('buzz')">Load keyword-style answers</button><button onclick="demo('spec')">Load specific answers</button></div>
+<p class="note" style="margin-top:8px">The loaded answers were written by the builder to show the mechanism. They are not real candidates and are not evidence that the scorer works. You can also type your own.</p>
+<div id="chat" aria-live="polite"></div><div class="chips" id="chips"></div>
+<textarea id="box" placeholder="Type your answer here" disabled></textarea>
+<div class="bar"><button class="p" id="send" onclick="send()" disabled>Send answer</button><button id="fill" onclick="fill()" disabled>Fill with loaded answer</button></div>
+<div id="out"></div>
+<details><summary>The prompts that replace the rule-based steps in production</summary><pre>
+FOLLOW-UP PROMPT
+You are a structured interviewer for the role in the job description. Question asked: {question}. Candidate answer: {answer}.
+Write ONE follow-up question that quotes a phrase from the answer and probes the weakest of: what the candidate personally did, a specific system or number, what the work did not cover. Do not reveal the rubric. Do not ask about identity, accent, college or personal background.
+
+SCORING PROMPT (run twice, criteria in a different order each time)
+Score the transcript 0-3 on: ownership, specificity, reasoning, limits, result. For every score give a direct quote from the transcript as evidence. No quote means score 0. Return JSON only.
+
+ESCALATION RULE
+If the two runs differ by 2 or more on any criterion, or the totals differ by 20 percent or more, send the full transcript to a recruiter. The model never rejects alone.
+</pre></details></main>
+<script>
+const QS=["Tell me about one backend service, API or script you built that someone other than you used. What did it do, and what part did you write?","Describe tests you wrote for something you built. What did they cover, and what did they miss?","Describe a real bug or failure you debugged. How did you find the cause?","Tell me about a database query or schema change you made. Why did you choose that approach?","Tell me about feedback you got on code you submitted. What did you change?"];
+const TECH=new Set("postgres postgresql mysql sql python java flask django fastapi spring kafka redis docker kubernetes aws api endpoint endpoints rest pytest junit test tests index query queries schema migration migrations log logs cache queue thread heap git pr ci deploy deployed service database table join".split(" ")),SING=new Set(["i","my","me","i'm","i've","i'd"]),PLUR=new Set(["we","our","us","we've","we're"]);
+const RX={reason:/\b(because|so that|instead|however|but|trade-off|tradeoff|rather than|otherwise|since)\b/g,limit:/\b(didn't|did not|missed|not covered|limitation|limit|wrong|mistake|failed|untested|would change|next time|only|never|couldn't)\b/g,result:/\b(reduced|fixed|after|result|now|saved|cut|dropped|faster|resolved|improved)\b|\bfrom \d+/g,action:/\bi (wrote|built|added|fixed|traced|used|found|created|changed|designed|ran|tested|reviewed|debugged|opened|reported|rewrote|set up|checked)\b/g,situ:/\b(when|during|at|for|while|project|team|client|college|internship)\b/g};
+const cnt=(p,t)=>(t.match(p)||[]).length;
+function features(text){const t=text.toLowerCase(),w=t.match(/[a-z0-9']+/g)||[],n=w.length;const f={n,sing:w.filter(x=>SING.has(x)).length,plur:w.filter(x=>PLUR.has(x)).length,nums:cnt(/\b\d+(?:\.\d+)?%?/g,t),tech:[...new Set(w.filter(x=>TECH.has(x)))].sort()};for(const k in RX)f[k]=cnt(RX[k],t);f.buzz=n>0&&f.tech.length/n>0.2&&f.sing==0&&f.plur==0&&f.nums==0;return f}
+const r1=x=>Math.round(x*10)/10,clamp=x=>Math.max(0,Math.min(10,x));
+function scoreA(t){const f=features(t),o=f.sing>=2&&f.sing>=f.plur?1:(f.sing>=1?.5:0),s=f.nums&&f.tech.length?1:(f.nums||f.tech.length>=2?.5:0);return r1(clamp(2*o+2*s+2*(f.reason>0)+2*(f.limit>0)+2*(f.result>0)-(f.buzz?3:0)))}
+function scoreB(t){const f=features(t);return r1(clamp(3*(f.situ>0)+4*Math.min(1,f.action/2)+3*(f.result>0)-(f.n<15?2:0)))}
+function pick(text){const f=features(text),sent=text.trim().split(/(?<=[.!?])\s+/);
+ if(f.buzz||(f.sing==0&&f.plur==0&&f.tech.length)){const term=f.tech.length?f.tech.reduce((a,b)=>b.length>a.length?b:a):"that";return["buzz",`You mentioned ${term}. Where exactly did you use it, and what went wrong the first time?`]}
+ if(f.sing==0||f.plur>f.sing){const we=sent.find(s=>/\bwe\b/i.test(s))||sent[0];return["owner",`You wrote "${we.split(/\s+/).slice(0,7).join(" ")}...". Which part did you write yourself, as opposed to your team?`]}
+ if(!f.nums&&f.tech.length<2)return["specific","Name the system or file you worked on, and one number that changed because of your work."];
+ if(!f.limit)return["limit","What did this not cover, or what would you do differently now?"];
+ if(!f.result)return["result","What was different after you finished, and how did you know?"];
+ if(f.n<25)return["walk","Walk me through it step by step: what did you do first?"];return[null,null]}
+function decide(a,b,pq){const worst=Math.max(...pq.map(([x,y])=>Math.abs(x-y)));if(Math.abs(a-b)>=2||worst>=4)return["ESCALATE to a human recruiter: the two scoring passes disagree",1];const m=(a+b)/2;return[m>=6.5?"ADVANCE to the recruiter shortlist":m>=4?"QUICK HUMAN REVIEW":"NOT ADVANCED (a human audits a sample of these)",0]}
+const DEMO={buzz:["Built scalable REST APIs using Python, Flask, PostgreSQL and Docker with CI/CD best practices for enterprise clients.","Wrote automated unit and integration tests using pytest and JUnit to ensure high quality and coverage.","Debugged production issues using logs and monitoring and traced failures to their root cause.","Optimised PostgreSQL queries and schema design following best practices for scalability.","Incorporated code review feedback and followed pull-request workflows with the team."],
+ spec:["I wrote a Flask endpoint for the ops team that matched bank statement lines to ledger rows. I wrote the matching rules myself and 6 people used it daily. It did not cover partial refunds.","I wrote 40 pytest tests for the matching rules because a wrong match costs money. They missed concurrent uploads, and I only learned that after a user reported a duplicate.","I found duplicate rows by reading the logs. A retry re-sent the same file, so I added a check on the file hash and the duplicates stopped.","I added an index on the statement date because the weekly report took 38 seconds. After the change it took 4. I chose an index over caching so the data stays fresh.","My reviewer said my function did three things. I split it into three and wrote a test for each. I would ask for review earlier next time."],
+ fu:{buzz:"I used industry best practices and worked with the team to deliver scalable solutions as required.",owner:"I wrote the endpoint and its tests myself. A senior engineer reviewed the pull requests.",specific:"The service was the reconciliation API, and the weekly report went from 38 seconds to 4.",limit:"It did not handle partial refunds, and I would add a test for them first.",result:"Support tickets about duplicates stopped after the fix, and I checked the logs for a week.",walk:"First I reproduced it, then I read the logs, then I changed one line and re-ran the tests."}};
+let st=null,prof=null,fk=null;
+const $=s=>document.querySelector(s),esc=s=>s.replace(/</g,"&lt;");
+function say(cls,txt){$("#chat").insertAdjacentHTML("beforeend",`<div class="m ${cls}">${esc(txt)}</div>`);$("#chat").scrollTop=1e9}
+function start(){st={qi:0,fu:0,text:"",pq:[],log:[]};$("#chat").innerHTML="";$("#out").innerHTML="";$("#box").disabled=$("#send").disabled=false;say("q",QS[0])}
+function demo(p){prof=p;$("#fill").disabled=false;if(!st)start()}
+function fill(){if(!prof||!st)return;$("#box").value=fk?DEMO.fu[fk]:DEMO[prof][st.qi]}
+function chips(t){const f=features(t),c=[["owns the work",f.sing>=2&&f.sing>=f.plur],["numbers",f.nums>0],["named systems",f.tech.length>=2],["reasoning",f.reason>0],["states a limit",f.limit>0],["result",f.result>0]];$("#chips").innerHTML=c.map(([n,on])=>`<span class="${on?"on":""}">${n}</span>`).join("")}
+function send(){const v=$("#box").value.trim();if(!st||!v)return;say("a",v);$("#box").value="";st.log.push(v);st.text+=" "+v;chips(st.text);fk=null;
+ const m=(scoreA(st.text)+scoreB(st.text))/2;
+ if(st.fu<2&&m<6){const[k,ask]=pick(st.text);if(k){st.fu++;fk=k;say("q f",ask);return}}
+ st.pq.push([scoreA(st.text),scoreB(st.text)]);st.qi++;st.fu=0;st.text="";
+ if(st.qi<5){say("q",QS[st.qi]);$("#chips").innerHTML="";return}
+ $("#box").disabled=$("#send").disabled=true;finish()}
+function finish(){const a=r1(st.pq.reduce((s,x)=>s+x[0],0)/5),b=r1(st.pq.reduce((s,x)=>s+x[1],0)/5),[d,e]=decide(a,b,st.pq);
+ $("#out").innerHTML=`<h2>Result</h2><div class="row"><div><div class="big">${a}</div>Pass A: evidence</div><div><div class="big">${b}</div>Pass B: narrative</div></div><p class="${e?"esc":""}"><b>${d}</b></p><table><tr><th>Question</th><th>Pass A</th><th>Pass B</th><th>Gap</th></tr>${st.pq.map(([x,y],i)=>`<tr><td>Q${i+1}</td><td>${x}</td><td>${y}</td><td>${r1(Math.abs(x-y))}</td></tr>`).join("")}</table><p class="note">The recruiter sees this transcript only when the passes disagree or the score is borderline, not every candidate. The model never rejects on its own.</p>`}
+</script></body></html>
