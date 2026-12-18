@@ -1,0 +1,67 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Video interview demo</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#202124;--tile:#3c4043;--ink:#e8eaed;--mute:#9aa0a6;--line:#5f6368;--lime:#b6f21a;--red:#ea4335;color-scheme:dark}
+*{box-sizing:border-box}html,body{height:100%;margin:0;background:var(--bg)}
+body{color:var(--ink);font:14px/1.45 Inter,"Segoe UI",system-ui,sans-serif;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+.app{height:100%;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:14px;padding:12px 18px}.top a{color:var(--ink);text-decoration:none;font-weight:600}.top a:hover{color:var(--lime)}
+.chip{margin-left:auto;font-size:.8rem;color:#000;background:var(--lime);border-radius:99px;padding:2px 12px;font-weight:600}
+.mid{flex:1;min-height:0;display:flex;gap:12px;padding:0 12px}
+.stage{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
+.tiles{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{position:relative;background:var(--tile);border-radius:14px;display:grid;place-items:center;transition:box-shadow .3s;overflow:hidden}
+.tile.speak{box-shadow:0 0 0 3px var(--lime)}
+.av{width:clamp(72px,12vw,120px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font:700 clamp(1.6rem,4vw,2.8rem) "Space Grotesk",system-ui,sans-serif;color:#000}
+.nm{position:absolute;left:12px;bottom:10px;background:rgba(0,0,0,.55);border-radius:8px;padding:3px 10px;font-size:.85rem}
+.bars{position:absolute;right:12px;top:12px;display:flex;gap:3px;align-items:flex-end;height:18px}.bars i{width:4px;background:var(--lime);border-radius:2px;height:5px}
+.speak .bars i{animation:eq .9s ease-in-out infinite}.speak .bars i:nth-child(2){animation-delay:.2s}.speak .bars i:nth-child(3){animation-delay:.4s}
+@keyframes eq{50%{height:18px}}@media(prefers-reduced-motion:reduce){.speak .bars i{animation:none;height:12px}}
+.cap{min-height:64px;background:rgba(0,0,0,.6);border-radius:10px;padding:10px 16px;text-align:center}.cap small{display:block;color:var(--mute)}.cap[hidden]{display:none}
+.panel{width:330px;background:#fff1;border-radius:14px;padding:16px;overflow:auto;background:#2b2c2f}.panel[hidden]{display:none}
+.panel h2{font:600 1.05rem "Space Grotesk",system-ui,sans-serif;margin:0 0 4px}.panel h3{font-size:.8rem;color:var(--mute);font-weight:500;margin:18px 0 6px}
+.row{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid #3c4043}.row b{display:block;font-weight:600}.row span{color:var(--mute);font-size:.82rem}
+.sm{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#000;flex:none}
+.note{color:var(--mute);font-size:.8rem;margin-top:14px}
+.bar{display:flex;align-items:center;padding:12px 18px;gap:12px}.bl,.br{flex:1;display:flex;gap:10px;align-items:center;color:var(--ink)}.br{justify-content:flex-end}
+.mc{display:flex;gap:10px}.cb{width:48px;height:48px;border-radius:50%;border:0;background:var(--tile);color:var(--ink);display:grid;place-items:center;cursor:pointer;position:relative;font:600 .85rem Inter,sans-serif}
+.cb:hover{background:#4a4e51}.cb svg{width:22px;height:22px;fill:currentColor}.cb[aria-pressed=true]{background:var(--lime);color:#000}.cb.off{background:var(--red)}
+.cb.off:after{content:"";position:absolute;width:26px;height:2px;background:#fff;transform:rotate(-45deg)}.cb.leave{background:var(--red);width:64px;border-radius:24px}.cb:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+.left{position:fixed;inset:0;background:var(--bg);display:grid;place-items:center;text-align:center;z-index:5}.left[hidden]{display:none}
+.left h1{font:700 1.8rem "Space Grotesk",system-ui,sans-serif}.btn{display:inline-block;margin:6px;padding:10px 20px;border-radius:99px;border:1px solid var(--line);color:var(--ink);background:none;text-decoration:none;font:600 1rem Inter,sans-serif;cursor:pointer}.btn.p{background:var(--lime);color:#000;border-color:var(--lime)}
+@media(max-width:760px){.mid{flex-direction:column;overflow:auto}.tiles{grid-template-columns:1fr;min-height:300px}.panel{width:auto}.bl{display:none}.br{flex:0}.bar{justify-content:center}}
+</style></head><body><div class="app">
+<header class="top"><a href="index.html">← Back to the dashboard</a><span class="chip">Design mockup: no real call, video or audio</span></header>
+<div class="mid"><section class="stage" aria-label="Call">
+<div class="tiles"><div class="tile" id="t0"><div class="av" style="background:#b6f21a">AM</div><div class="bars"><i></i><i></i><i></i></div><span class="nm">Candidate (you)</span></div>
+<div class="tile" id="t1"><div class="av" style="background:#8ab4f8">AI</div><div class="bars"><i></i><i></i><i></i></div><span class="nm">Adaptive interviewer (demo)</span></div></div>
+<div class="cap" id="cap" aria-live="polite"></div></section>
+<aside class="panel" id="panel" aria-label="Tools on the market"><h2>Video interview tools already on the market</h2><p class="note" style="margin-top:0">Two AI interview agents listed on software directories.</p>
+<h3>Tools</h3>
+<div class="row"><div class="sm" style="background:#b6f21a">Hy</div><div><b>Hyrr.ai</b><span>AI interview agent software</span></div></div>
+<div class="row"><div class="sm" style="background:#8ab4f8">TH</div><div><b>TailorHire.ai</b><span>AI interview agent software</span></div></div>
+<h3>In this call</h3>
+<div class="row"><div class="sm" style="background:#b6f21a">AM</div><div><b>Candidate (you)</b><span>Synthetic demo</span></div></div>
+<div class="row"><div class="sm" style="background:#8ab4f8">AI</div><div><b>Adaptive interviewer</b><span>Scripted demo, not an AI</span></div></div>
+<p class="note">Names only. This page does not use, test or demonstrate these products, and it is not affiliated with them. The captions are scripted examples from the adaptive interview prototype.</p></aside></div>
+<footer class="bar"><div class="bl"><b id="clock">0:00</b><span class="mute">|</span><span>demo-adaptive-room</span></div>
+<div class="mc"><button class="cb" id="mic" title="Microphone" aria-label="Microphone"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2z"/></svg></button>
+<button class="cb" id="cam" title="Camera" aria-label="Camera"><svg viewBox="0 0 24 24"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"/></svg></button>
+<button class="cb" id="cc" aria-pressed="true" title="Captions" aria-label="Captions">CC</button>
+<button class="cb" id="hand" aria-pressed="false" title="Raise hand" aria-label="Raise hand">✋</button>
+<button class="cb" title="Present" aria-label="Present" disabled style="opacity:.5"><svg viewBox="0 0 24 24"><path d="M20 3H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h4v2h8v-2h4a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 13H4V5h16v11z"/></svg></button>
+<button class="cb leave" id="leave" title="Leave call" aria-label="Leave call"><svg viewBox="0 0 24 24"><path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08a.956.956 0 0 1-.29-.7c0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28a11.27 11.27 0 0 0-2.67-1.85.996.996 0 0 1-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z"/></svg></button></div>
+<div class="br"><button class="cb" id="ppl" aria-pressed="true" title="Show tools and people" aria-label="Show tools and people"><svg viewBox="0 0 24 24"><path d="M16 11a3 3 0 1 0-3-3 3 3 0 0 0 3 3zM8 11a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm0 2c-2.3 0-7 1.2-7 3.5V19h14v-2.5C15 14.2 10.3 13 8 13zm8 0c-.3 0-.6 0-1 .1 1.2.8 2 2 2 3.4V19h6v-2.5c0-2.3-4.7-3.5-7-3.5z"/></svg></button></div></footer></div>
+<div class="left" id="left" hidden><div><h1>You left the demo</h1><p style="color:var(--mute)">Nothing was recorded, because nothing was running.</p><button class="btn p" id="again">Rejoin</button><a class="btn" href="index.html">Back to the dashboard</a></div></div>
+<script>
+const $=s=>document.querySelector(s),RM=matchMedia("(prefers-reduced-motion:reduce)").matches;
+const L=[[1,"Adaptive interviewer","Tell me about one thing you built that someone other than you used. What did it do, and what part did you write?"],[0,"Candidate (you)","I wrote a Flask endpoint for the ops team that matched bank statement lines to ledger rows. I wrote the matching rules myself."],[1,"Adaptive interviewer","You wrote “I wrote the matching rules myself”. What did it not cover, and how did you find that out?"],[0,"Candidate (you)","It did not handle partial refunds, and my tests missed concurrent uploads until a user reported a duplicate."]];
+let i=0,sec=0,tm,sp;
+function line(){const[w,n,t]=L[i%L.length];$("#t0").classList.toggle("speak",w===0);$("#t1").classList.toggle("speak",w===1);$("#cap").innerHTML=`<small>${n}</small>${t}`;i++}
+function run(){clearInterval(tm);clearInterval(sp);sec=0;i=0;line();tm=setInterval(()=>{sec++;$("#clock").textContent=Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0")},1000);sp=setInterval(line,RM?6000:4500)}
+for(const b of ["mic","cam"])$("#"+b).onclick=e=>e.currentTarget.classList.toggle("off");
+for(const b of ["cc","hand","ppl"])$("#"+b).onclick=e=>{const p=e.currentTarget.getAttribute("aria-pressed")!=="true";e.currentTarget.setAttribute("aria-pressed",p);if(b==="cc")$("#cap").hidden=!p;if(b==="ppl")$("#panel").hidden=!p;if(b==="hand")$("#t0 .nm").textContent="Candidate (you)"+(p?" ✋":"")};
+$("#leave").onclick=()=>{clearInterval(tm);clearInterval(sp);$("#left").hidden=false};$("#again").onclick=()=>{$("#left").hidden=true;run()};
+run();
+</script></body></html>
